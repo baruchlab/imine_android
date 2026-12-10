@@ -11,7 +11,7 @@
     font-family:"Trebuchet MS", Arial, Helvetica, sans-serif; font-weight:bold; color:#e00; }
   #viewport { position:fixed; inset:0; display:flex; align-items:center; justify-content:center; }
   /* Logical stage: the original game was 318x452. We scale it to fit any screen. */
-  #stage { position:relative; width:318px; height:452px; flex:0 0 auto;
+  #stage { position:relative; width:318px; height:600px; flex:0 0 auto;
     border:1px solid #333; overflow:hidden; transform-origin:center center; }
   .bg-intro { background:#000 url('img/background.jpg') center/cover no-repeat; }
   .bg-game { background:#000 url('img/game_background.jpg') center/cover no-repeat; }
@@ -33,6 +33,9 @@
 
   .screen { position:absolute; inset:0; display:none; }
   .screen.active { display:block; }
+  /* static screens center vertically in the taller stage */
+  #screen-intro.active, #screen-name.active, #screen-about.active, #screen-prices.active, #screen-dead.active {
+    display:flex; flex-direction:column; justify-content:center; align-items:center; }
 
   /* ---------- game screen ---------- */
   #miner-img { position:absolute; top:176px; left:80px; z-index:3; cursor:pointer;
@@ -50,7 +53,7 @@
   #stat-risk .data { color:#ff8800; }
   #miner-mineral { position:absolute; top:9px; left:126px; z-index:1; }
   #miner-mineral img { width:80px; transition:transform 1s; transform-origin:bottom center; }
-  #imine-logo { position:absolute; top:396px; left:10px; z-index:0; }
+  #imine-logo { position:absolute; bottom:10px; top:auto; left:10px; z-index:0; }
   #imine-logo img { width:96px; opacity:.85; }
   #miner-settings { position:absolute; width:120px; top:auto; bottom:46px; left:auto; right:8px; z-index:5; text-align:right; }
   #miner-settings button { width:auto; display:block; padding:4px; margin:0 0 0 auto; font-size:10px; font-weight:normal;
@@ -73,7 +76,7 @@
   #wage-close { margin-top:10px; }
 
   /* ---------- game over ---------- */
-  #miner-img-dead { padding-top:28px; text-align:center; }
+  #miner-img-dead { padding-top:0; text-align:center; }
   #miner-img-dead img { width:150px; }
   #miner-gameover { position:absolute; top:214px; left:69px; z-index:7; pointer-events:none; transition:opacity 3s; }
   #miner-gameover img { width:180px; }
@@ -832,7 +835,7 @@ document.addEventListener('touchstart', function(e){
 
 /* scale the 318x452 logical stage to fit any screen, and follow rotation */
 function fit(){
-  var s = Math.min(window.innerWidth / 320, window.innerHeight / 456);
+  var s = Math.min(window.innerWidth / 320, window.innerHeight / 604);
   $("stage").style.transform = "scale(" + s + ")";
 }
 window.addEventListener("resize", fit);

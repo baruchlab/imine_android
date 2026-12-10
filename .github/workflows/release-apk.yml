@@ -21,6 +21,7 @@ jobs:
         run: npx cap add android
       - name: Apply original iMine launcher icon
         run: |
+          find android/app/src/main/res -name 'ic_launcher*.webp' -delete
           for d in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
             cp branding/ic_launcher_$d.png android/app/src/main/res/mipmap-$d/ic_launcher.png 2>/dev/null || true
           done
