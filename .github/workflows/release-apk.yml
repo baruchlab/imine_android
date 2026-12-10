@@ -11,6 +11,8 @@ jobs:
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: '17' }
       - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools platform-tools platforms;android-35 build-tools;35.0.0
       - uses: actions/setup-node@v4
         with: { node-version: '22' }
       - name: Install dependencies
