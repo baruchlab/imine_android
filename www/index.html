@@ -124,6 +124,11 @@
     border-radius:4px; font-family:inherit; }
   #about-thesis { margin-top:10px; font-size:10px; color:#b4b5b8; font-style:italic; text-align:center; line-height:1.6; font-weight:normal; }
   #about-thesis a { color:#e00; }
+  #update-bar { position:fixed; bottom:14px; left:50%; transform:translateX(-50%); z-index:1000;
+    background:#000; color:#e00; border:1px solid #e00; padding:10px 16px; font-size:13px;
+    font-weight:bold; cursor:pointer; border-radius:6px; box-shadow:0 0 12px rgba(238,0,0,.4);
+    font-family:"Trebuchet MS",Arial,sans-serif; }
+  #update-bar:active { background:#e00; color:#000; }
 </style>
 </head>
 <body>
@@ -832,6 +837,41 @@ document.addEventListener('touchstart', function(e){
   var t = (e.target && e.target.closest) ? e.target.closest('[data-tip]') : null;
   if(t) showTip(t); else hideTip();
 }, {passive:true});
+
+/* ---------- update check: the installed app asks the repo for a newer release ----------
+   Sideloaded apps cannot silently self-update (Android reserves that for app stores) -
+   so we poll GitHub Releases and link straight to the newest APK. Bump APP_VERSION
+   before tagging a release, or the bar will advertise the version you already have. */
+var APP_VERSION = '1.0.0';
+var RELEASES_API = 'https://api.github.com/repos/baruchlab/imine_android/releases/latest';
+var RELEASES_PAGE = 'https://github.com/baruchlab/imine_android/releases/latest';
+function verNums(v){ return String(v).replace(/^v/,'').split('.').map(function(x){ return parseInt(x,10)||0; }); }
+function isNewer(remote, local){
+  var a = verNums(remote), b = verNums(local);
+  for(var i=0;i<3;i++){ if((a[i]||0) > (b[i]||0)) return true; if((a[i]||0) < (b[i]||0)) return false; }
+  return false;
+}
+function showUpdateBar(latest){
+  if($('update-bar')) return;
+  var bar = document.createElement('div');
+  bar.id = 'update-bar';
+  bar.textContent = 'iMine ' + latest + ' is available - tap to update';
+  bar.onclick = function(){
+    if(window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Browser){
+      window.Capacitor.Plugins.Browser.open({ url: RELEASES_PAGE });
+    } else { window.open(RELEASES_PAGE, '_blank'); }
+  };
+  document.body.appendChild(bar);
+}
+function checkForUpdate(){
+  try{
+    if(!window.fetch) return;
+    fetch(RELEASES_API, {cache:'no-store'}).then(function(r){ return r.json(); }).then(function(d){
+      if(d && d.tag_name && isNewer(d.tag_name, APP_VERSION)) showUpdateBar(d.tag_name);
+    }).catch(function(){});
+  }catch(e){}
+}
+setTimeout(checkForUpdate, 4000);
 
 /* scale the 318x452 logical stage to fit any screen, and follow rotation */
 function fit(){

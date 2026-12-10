@@ -87,3 +87,15 @@ Shovel miner artwork: Johannesburg presentation version.
 [Peer-Production License](LICENSE) (non-commercial, copyleft, since 2012).
 This excludes distribution via F-Droid; direct APK sideloading is the intended
 distribution channel.
+
+## Updating the installed app
+
+The APK checks GitHub Releases on startup; if a newer tag exists, a red bar
+offers the update (install confirmation always comes from Android itself).
+To ship an update: bump `APP_VERSION` (top of the game's script), then
+`git tag v1.0.1 && git push --tags` - the release workflow builds, signs and
+attaches the new APK, and installed apps will advertise it.
+
+Signature continuity matters: after the first install signed with the release
+keystore, every later build must use the same keystore, or Android refuses the
+overwrite (and uninstalling loses players' saves).
