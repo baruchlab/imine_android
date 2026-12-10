@@ -1,0 +1,39 @@
+name: release-apk
+on:
+  push:
+    tags: [ 'v*' ]
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: android-actions/setup-android@v3
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - name: Install dependencies
+        run: npm install
+      - name: Add Android platform
+        run: npx cap add android
+      - name: Add vibration permission
+        run: sed -i 's#<application#<uses-permission android:name="android.permission.VIBRATE" />\n    <application#' android/app/src/main/AndroidManifest.xml
+      - name: Sync web assets
+        run: npx cap sync android
+      - name: Build release APK
+        run: |
+          chmod +x android/gradlew
+          cd android && ./gradlew assembleRelease
+      - name: Decode keystore
+        run: echo "${{ secrets.KEYSTORE_B64 }}" | base64 -d > release.keystore
+      - name: Sign APK
+        run: |
+          for APK in android/app/build/outputs/apk/release/*.apk; do
+            OUT="signed-$(basename $APK)"
+            ${ANDROID_HOME}/build-tools/*/apksigner sign --ks release.keystore               --ks-pass pass:${{ secrets.KEYSTORE_PASSWORD }}               --key-pass pass:${{ secrets.KEY_PASSWORD }}               --ks-key-alias ${{ secrets.KEYSTORE_ALIAS }}               --out "$OUT" "$APK"
+          done
+      - name: Publish to GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: signed-*.apk
