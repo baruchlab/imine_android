@@ -1,0 +1,860 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#000000">
+<title>iMine</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { height:100%; background:#000; overflow:hidden;
+    font-family:"Trebuchet MS", Arial, Helvetica, sans-serif; font-weight:bold; color:#e00; }
+  #viewport { position:fixed; inset:0; display:flex; align-items:center; justify-content:center; }
+  /* Logical stage: the original game was 318x452. We scale it to fit any screen. */
+  #stage { position:relative; width:318px; height:452px; flex:0 0 auto;
+    border:1px solid #333; overflow:hidden; transform-origin:center center; }
+  .bg-intro { background:#000 url('img/background.jpg') center/cover no-repeat; }
+  .bg-game { background:#000 url('img/game_background.jpg') center/cover no-repeat; }
+  .bg-dead { background:#000 url('img/gameover_background.jpg') center/cover no-repeat; }
+
+  h1.logo-small { text-align:center; margin:28px 0 0; }
+  h1.logo-small img { width:200px; }
+  .wrapper { padding:10px; text-align:center; margin:0 28px; background:rgba(0,0,0,.72); }
+
+  #about { font-size:11.5px; color:#b4b5b8; text-align:justify; line-height:1.45; font-weight:normal; }
+
+  button, .btn { border-radius:6px; cursor:pointer; padding:9px; margin:14px auto 0; display:block;
+    width:82%; background:#111; font-weight:bold; font-size:15px; color:#e00;
+    border:1px solid #777; text-decoration:none; font-family:inherit; }
+  button:active { background:#e00; color:#000; }
+  input[type=text] { width:96%; padding:6px; background:#111; color:#eee; border:1px solid #777;
+    font-size:16px; text-align:center; font-family:inherit; }
+  #name-label { font-size:12px; color:#e00; text-align:center; margin-bottom:8px; font-weight:normal; letter-spacing:0.5px; }
+
+  .screen { position:absolute; inset:0; display:none; }
+  .screen.active { display:block; }
+
+  /* ---------- game screen ---------- */
+  #miner-img { position:absolute; top:176px; left:80px; z-index:3; cursor:pointer;
+    transition:transform .08s; }
+  #miner-img:active { transform:scale(.96); }
+  #miner-img img { width:120px; }
+  #soldier-img { position:absolute; z-index:2; top:30px; left:0; transition:all 1s linear; }
+  #soldier-img img { width:100px; height:141px; transition:all 1s linear; }
+  #miner-data { position:absolute; width:150px; top:8px; left:164px; z-index:4; text-align:right; }
+  #miner-data .row { margin-bottom:4px; }
+  #miner-data h2 { display:inline; font-weight:normal; font-size:11px; color:#b4b5b8; padding-left:4px; }
+  #miner-data .data { font-weight:lighter; font-size:14px; color:#e00; }
+  #stat-digs .data { display:block; text-align:right; font-weight:normal; font-size:44px; line-height:1; }
+  #stat-digs h2 { display:block; text-align:right; font-size:11px; }
+  #stat-risk .data { color:#ff8800; }
+  #miner-mineral { position:absolute; top:9px; left:126px; z-index:1; }
+  #miner-mineral img { width:80px; transition:transform 1s; transform-origin:bottom center; }
+  #imine-logo { position:absolute; top:396px; left:10px; z-index:0; }
+  #imine-logo img { width:96px; opacity:.85; }
+  #miner-settings { position:absolute; width:120px; top:auto; bottom:46px; left:auto; right:8px; z-index:5; text-align:right; }
+  #miner-settings button { width:auto; display:block; padding:4px; margin:0 0 0 auto; font-size:10px; font-weight:normal;
+    color:#b4b5b8; background:transparent; border:none; text-decoration:underline; }
+  #hint { position:absolute; bottom:6px; left:0; right:0; z-index:5; text-align:center;
+    font-size:10px; font-weight:normal; color:#777; }
+  .transparent { opacity:.55; }
+
+  /* ---------- wage overlay ---------- */
+  #wage-overlay { position:absolute; inset:0; z-index:6; display:none;
+    background:#000 url('img/pattern28-darkgrey.png') repeat; }
+  #wage-overlay.active { display:block; }
+  #wage-overlay h2 { position:absolute; top:166px; left:20px; font-size:15px; font-weight:normal; }
+  #wage-bar { position:absolute; top:200px; left:16px; width:286px; }
+  #wage-track { position:relative; height:34px; border:1px solid #ccc; background:#eaeaea; }
+  #wage-fill { position:absolute; top:0; left:0; height:100%; width:0%;
+    background:#333 url('img/background_bar.jpg') repeat; }
+  #wage-val { position:absolute; top:5px; left:0; right:0; text-align:center; font-size:14px; color:#b4b5b8; }
+  #wage-range { width:100%; margin-top:16px; accent-color:#e00; height:28px; }
+  #wage-close { margin-top:10px; }
+
+  /* ---------- game over ---------- */
+  #miner-img-dead { padding-top:28px; text-align:center; }
+  #miner-img-dead img { width:150px; }
+  #miner-gameover { position:absolute; top:214px; left:69px; z-index:7; pointer-events:none; transition:opacity 3s; }
+  #miner-gameover img { width:180px; }
+  #dead-msg { margin-top:4px; font-size:19px; }
+  /* prices screen */
+  #prices-table { width:100%; border-collapse:collapse; margin-top:4px; }
+  #prices-table th { font-size:10px; color:#b4b5b8; text-align:left; font-weight:normal; padding:2px 4px; border-bottom:1px solid #444; }
+  #prices-table td { font-size:12px; padding:5px 4px; border-bottom:1px solid #2a2a2a; color:#eee; font-weight:normal; }
+  #prices-table .pnum { text-align:right; color:#e00; font-weight:bold; white-space:nowrap; }
+  #prices-table .pnote { text-align:right; font-size:9px; color:#888; }
+  #prices-note { margin-top:8px; font-size:9px; color:#888; font-weight:normal; text-align:justify; line-height:1.4; }
+  #phone-line { margin-top:10px; font-size:12px; color:#b4b5b8; font-weight:normal; line-height:1.5; }
+  #phone-line b { color:#e00; }
+  #game-prices { position:absolute; width:120px; top:auto; bottom:26px; left:auto; right:8px; z-index:5; text-align:right; }
+  #game-prices button { width:auto; display:block; padding:4px; margin:0 0 0 auto; font-size:10px; font-weight:normal; color:#b4b5b8; background:transparent; border:none; text-decoration:underline; }
+  #boot-error { position:absolute; inset:0; z-index:99; background:#000; color:#e00; padding:26px; font-size:14px; display:none; font-weight:normal; line-height:1.6; }
+  #boot-error.active { display:block; }
+  /* save & exit */
+  #btn-exit { position:absolute; top:158px; left:14px; z-index:5; width:auto; margin:0; padding:4px 8px; font-size:10px; font-weight:normal; color:#b4b5b8; background:transparent; border:1px solid #555; }
+  /* value / exploitation sub-stats */
+  #stat-digs .sub { display:block; text-align:right; font-size:9.5px; font-weight:normal; color:#b4b5b8; line-height:1.5; margin-top:6px; }
+  #stat-digs .sub b { color:#e00; }
+  /* shovel */
+  #shovel-btn { position:absolute; top:298px; left:14px; z-index:5; background:rgba(0,0,0,.65); border:1px solid #555; border-radius:8px; padding:6px; cursor:pointer; text-align:center; width:60px; }
+  #shovel-btn.afford { border-color:#e00; animation:shovelpulse 1.2s infinite; }
+  #shovel-btn.owned { border-color:#3a3; cursor:default; }
+  #shovel-btn svg { width:26px; height:26px; display:block; margin:0 auto; }
+  #shovel-btn .lbl { font-size:9px; font-weight:normal; color:#b4b5b8; }
+  #shovel-btn.owned .lbl { color:#5c5; }
+  @keyframes shovelpulse { 0%,100% { box-shadow:0 0 0 0 rgba(255,0,0,.45); } 50% { box-shadow:0 0 10px 3px rgba(255,0,0,.3); } }
+  /* the original app's "?" — wired this time */
+  #question { position:absolute; bottom:6px; right:8px; z-index:6; width:26px; cursor:pointer; opacity:.85; }
+  #question:active { opacity:1; transform:scale(.92); }
+  /* about screen */
+  #screen-about .wrapper { text-align:left; }
+  #about-quote { font-size:11px; color:#e00; font-style:italic; line-height:1.5; margin-bottom:10px; text-align:center; }
+  #about-credits { font-size:9.5px; color:#b4b5b8; font-weight:normal; line-height:1.55; text-align:left; }
+  #about-credits b { color:#eee; }
+  #storage-note { position:absolute; bottom:44px; left:0; right:0; z-index:5; text-align:center; font-size:9px; font-weight:normal; color:#c90; display:none; }
+  #miner-name { position:absolute; top:186px; left:0px; width:150px; z-index:4; text-align:right;
+    font-size:12px; font-weight:bold; color:#e00; text-shadow:0 0 3px #000, 0 0 3px #000;
+    overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+  #tip { position:fixed; z-index:999; max-width:230px; background:#000; color:#e00; border:1px solid #e00;
+    padding:6px 9px; font-size:11px; font-weight:normal; line-height:1.4; display:none; pointer-events:none;
+    border-radius:4px; font-family:inherit; }
+  #about-thesis { margin-top:10px; font-size:10px; color:#b4b5b8; font-style:italic; text-align:center; line-height:1.6; font-weight:normal; }
+  #about-thesis a { color:#e00; }
+</style>
+</head>
+<body>
+<div id="viewport">
+<div id="stage" class="bg-intro">
+  <div id="boot-error"></div>
+
+  <!-- INTRO -->
+  <div id="screen-intro" class="screen active">
+    <h1 class="logo-small"><img alt="iMine" src="img/imine_logo_small.png"></h1>
+    <div class="wrapper">
+      <div id="about">iMine is not only a game, it is a project designed to help you get to know your phone as a product of human relationships. Where does your phone come from? What is it made of? What is the human story of the incredibly sophisticated piece of technology you are holding in your hand?</div>
+      <button id="btn-new">play i-mine (original-2011)</button>
+      <button id="btn-new2">play i-mine v2 (2026)</button>
+      <button id="btn-continue" style="display:none">already mining!</button>
+      <button id="btn-prices" type="button">mineral prices</button>
+      <a class="btn" href="economics.html" target="_blank" rel="noopener">game economics</a>
+    </div>
+    <img id="question" alt="about" title="about" src="img/interrogation_s.png">
+  </div>
+
+  <!-- NAME ENTRY -->
+  <div id="screen-name" class="screen">
+    <h1 class="logo-small"><img alt="iMine" src="img/imine_logo_small.png"></h1>
+    <div class="wrapper" style="margin-top:26px">
+      <form id="form-name">
+        <div id="name-label">name your miner</div>
+        <input type="text" id="input-name" maxlength="24" autocomplete="off">
+        <input class="submit" type="submit" value="play">
+        <button type="button" id="btn-back">Go Back</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- GAME -->
+  <div id="screen-game" class="screen">
+    <div id="miner-data">
+      <div class="row" id="stat-digs"><h2 data-tip="Tantalum you have dug, in grams">Tantalum mined</h2><span class="data">0g</span>
+        <span class="sub" id="stat-value" data-tip="Grams mined x the reference tantalum price ($130/kg)"></span>
+        <span class="sub" id="stat-rate" data-tip="The share of your mined value that was taken from you"></span>
+      </div>
+      <div class="row" id="stat-wage"><h2 data-tip="Your demanded wage. Higher wages raise the simulated iPhone price - and your risk of death">Wage</h2><span class="data">$1.00/hr</span></div>
+      <div class="row" id="stat-savings"><h2 data-tip="What you have actually been paid, minus theft">Savings</h2><span class="data">$0</span></div>
+      <div class="row" id="stat-risk"><h2 data-tip="Your chance of death at the next dig-sync - the original 2010 formula. A steady pace (about 1 dig every 2 seconds) at wage $1 is safest; hammering fast or idling slow both raise the risk">Risk of death</h2><span class="data">2%</span></div>
+      <div class="row" id="stat-price" style="display:none"><h2 data-tip="What the trader pays per kg today - a fraction of the reference price, and it swings daily">Price</h2><span class="data">$26/kg</span></div>
+      <div class="row" id="stat-day" style="display:none"><h2 data-tip="Game time. When the counter hits zero you must pay for food and necessities - miss and you grow weaker">Day</h2><span class="data"></span></div>
+    </div>
+    <div id="miner-mineral"><img alt="Tantalum pile" src="img/mineral.png"></div>
+    <div id="soldier-img"><img alt="" src="img/soldier1.png"></div>
+    <div id="miner-name"></div>
+    <div id="miner-img"><img alt="Miner digging!" src="img/miner_40_01.png"></div>
+    <div id="miner-settings"><button type="button" id="btn-settings">Settings</button></div>
+    <div id="game-prices"><button type="button" id="btn-prices-game">prices</button></div>
+    <div id="shovel-btn" data-tip="Buy a shovel: dig 5g per swing. Costs $5."><svg viewBox="0 0 24 24" fill="#e00" xmlns="http://www.w3.org/2000/svg"><path d="M13.8 2.2a1.5 1.5 0 0 1 2.1 0l1.4 1.4-3.5 3.5 2.1 2.1 3.5-3.5 1.4 1.4a1.5 1.5 0 0 1 0 2.1l-2.1 2.1-5.7-5.7 2.1-2.1zM8.5 9.9l5.6 5.6c.6.6.6 1.6 0 2.2l-1.2 1.2c-2 2-5.2 2-7.2 0s-2-5.2 0-7.2l1.2-1.2c.6-.6 1.6-.6 2.2 0z"/></svg><span class="lbl" id="shovel-lbl">shovel $5</span></div>
+    <button type="button" id="btn-exit">save &amp; exit</button>
+    <div id="imine-logo"><img alt="i-mine" src="img/imine_logo.png"></div>
+    <div id="hint">tap the miner &mdash; or shake your phone &mdash; to dig</div>
+    <div id="storage-note">this browser blocks local storage &mdash; progress will be lost on reload</div>
+
+    <div id="wage-overlay">
+      <h2>Wage</h2>
+      <div id="wage-bar">
+        <div id="wage-track"><div id="wage-fill"></div><span id="wage-val">5 cents</span></div>
+        <input type="range" id="wage-range" min="1" max="4" step="0.05" value="1">
+        <button type="button" id="wage-close">done</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- GAME OVER -->
+  <div id="screen-dead" class="screen">
+    <div id="miner-img-dead">
+      <img alt="dead miner" src="img/miner_40_dead.png">
+      <div id="dead-msg">Sorry you are dead!</div>
+      <button type="button" id="btn-tryagain">Try again</button>
+    </div>
+    <div id="miner-gameover"><img alt="Game Over" src="img/gameover.png"></div>
+  </div>
+
+  <!-- MINERAL PRICES -->
+  <div id="screen-prices" class="screen">
+    <h1 class="logo-small"><img alt="iMine" src="img/imine_logo_small.png"></h1>
+    <div class="wrapper" style="margin-top:12px">
+      <table id="prices-table">
+        <thead><tr><th>mineral</th><th>price</th><th></th></tr></thead>
+        <tbody id="prices-body"></tbody>
+      </table>
+      <div id="prices-note">tin / tantalum / tungsten: indicative reference values &middot; gold: live when online (gold-api.com)</div>
+      <div id="phone-line"></div>
+      <button type="button" id="btn-prices-back">back</button>
+    </div>
+  </div>
+
+  <!-- ABOUT — the page the original site had, the app never did -->
+  <div id="screen-about" class="screen">
+    <h1 class="logo-small"><img alt="iMine" src="img/imine_logo_small.png"></h1>
+    <div class="wrapper" style="margin-top:12px">
+      <div id="about-quote">&quot;It is not possible to win at iMine, you can only survive as long as you can.&quot;</div>
+      <div id="about-thesis">&quot;Ethical values are inscribed in our hardware.&quot;<br>
+        &mdash; <a href="materiality.html" target="_blank" rel="noopener">The Materiality of Digital Utopias</a>, ISEA 2011</div>
+      <div id="about-credits">
+        <b>iMine</b> is made by <b>Baruch Gottlieb</b>, <b>Horacio Gonz&aacute;lez Di&eacute;guez</b> &amp; <b>Cocomoya</b>.<br>
+        Supported by LABoral, Transnational Temps, vhplab, guifinet, Birdmovil; extra math help from Axel Hunstock and Juan Jos&eacute; Pezzutti.<br><br>
+        Since 2012, the iMine project is distributed under a <b>Peer-Production License</b>.<br><br>
+        <b>2026 restoration</b> from the 2010 PhoneGap APK &mdash; offline edition, no server needed.<br>
+        Shovel miner artwork: Johannesburg presentation version.
+      </div>
+      <button type="button" id="btn-about-back">back</button>
+    </div>
+  </div>
+
+</div>
+</div>
+
+<noscript><div style="position:absolute;inset:0;background:#000;color:#e00;padding:26px;z-index:99;font-weight:normal;font-size:14px;line-height:1.6">iMine needs JavaScript to run.<br><br><span style="color:#b4b5b8;font-size:12px">This viewer has JavaScript disabled. Please open this file in a full browser (Chrome, Safari, Firefox).</span></div></noscript>
+
+<script>
+"use strict";
+/* =========================================================================
+   iMine — modernized single-file edition (2026)
+   Faithful port of the 2010 PhoneGap game. Original game design: the miner
+   digs tantalum with pickaxe swings (tap, or shake like the original),
+   gets paid every 20s of game time, can be robbed by the soldier, and can
+   die — permanently. The original PHP server (i-mine.org) is gone, so the
+   economy (cod/cot/attrition) is now simulated locally, and the profile is
+   stored in localStorage instead of cookies + MySQL.
+   ========================================================================= */
+var MINER_PICK = {idle:"img/miner_40_01.png", swing:"img/miner_40_02.png"};
+var MINER_SHOVEL = {idle:"img/miner_shovel_idle.png", swing:"img/miner_shovel_swing.png"};
+function minerImg(kind){ return (state && state.shovel ? MINER_SHOVEL : MINER_PICK)[kind]; }
+/* storage shim: localStorage with an in-memory fallback (Firefox blocks it on file://).
+       With the fallback, save/exit/resume works within the session; only reloads lose progress. */
+var MEM = {};
+var storageOK = (function(){ try{ var k="__imine_t"; localStorage.setItem(k,"1"); localStorage.removeItem(k); return true; }catch(e){ return false; } })();
+function ls_get(k){ if(storageOK){ try{ return localStorage.getItem(k); }catch(e){ return null; } } return (k in MEM) ? MEM[k] : null; }
+function ls_set(k,v){ if(storageOK){ try{ localStorage.setItem(k,v); }catch(e){} } else MEM[k]=v; }
+function ls_del(k){ if(storageOK){ try{ localStorage.removeItem(k); }catch(e){} } else delete MEM[k]; }
+var SAVE_KEY = "imine_save_v1";
+var MINERS_KEY = "imine_miners_v1";
+var K_WAGE = 5;      // cents per wwage point, as in the original
+var K_PAYDAY = 20;   // seconds of game time between soldier visits
+var K_DIGS = 8;      // digs per "shift batch", as in the original
+
+var state = null;    // active miner state
+var tick = null;     // 1s interval
+var swingTimer = null;
+
+var SCREENS = ["screen-intro","screen-name","screen-game","screen-dead","screen-prices","screen-about"];
+var $ = function(id){ return document.getElementById(id); };
+function show(id){ $(id).classList.add("active"); }
+function hide(id){ $(id).classList.remove("active"); }
+function fmtMoney(d){ return "$" + (Math.round(d*100)/100).toFixed(2).replace(/\.00$/,""); }
+
+/* ---------- synthesized sounds (no assets needed) ---------- */
+var AC = null;
+function audio(){ if(!AC){ try{ AC = new (window.AudioContext||window.webkitAudioContext)(); }catch(e){} } return AC; }
+function tone(freq, dur, type, gain, when){
+  var ctx = audio(); if(!ctx) return;
+  var o = ctx.createOscillator(), g = ctx.createGain();
+  o.type = type||"sine"; o.frequency.value = freq;
+  g.gain.setValueAtTime(gain||.12, ctx.currentTime + (when||0));
+  g.gain.exponentialRampToValueAtTime(.0001, ctx.currentTime + (when||0) + dur);
+  o.connect(g); g.connect(ctx.destination);
+  o.start(ctx.currentTime + (when||0)); o.stop(ctx.currentTime + (when||0) + dur + .02);
+}
+function sndClink(){ tone(1900,.06,"square",.10); tone(2600,.05,"square",.06,.015); }   // pickaxe hit
+function sndCoin(){ tone(880,.09,"sine",.12); tone(1320,.14,"sine",.12,.09); }          // payday
+function sndRob(){ tone(300,.25,"sawtooth",.14); tone(220,.3,"sawtooth",.12,.2); }      // robbed
+function sndDead(){ tone(160,.6,"sawtooth",.18); tone(110,1.1,"sawtooth",.16,.35); }    // death
+function buzz(p){ if(navigator.vibrate) navigator.vibrate(p); }
+
+/* ---------- persistence: one save slot per miner name (the original's login, rebuilt locally) ---------- */
+function allMiners(){
+  try{
+    var db = JSON.parse(ls_get(MINERS_KEY));
+    if(db && db.names) return db;
+    var old = JSON.parse(ls_get(SAVE_KEY));   // migrate the old single save
+    if(old && old.name){ var o = {}; o[old.name] = old; return {names:o, last:old.name}; }
+  }catch(e){}
+  return {names:{}, last:null};
+}
+function writeMiners(db){ ls_set(MINERS_KEY, JSON.stringify(db)); }
+function save(){
+  if(!state || !state.name) return;
+  state.saved_at = Date.now();
+  var db = allMiners();
+  db.names[state.name] = state;
+  db.last = state.name;
+  writeMiners(db);
+}
+function loadMiner(name){ var db = allMiners(); return db.names[name] || null; }
+function loadLast(){ var db = allMiners(); return (db.last && db.names[db.last]) || null; }
+function deleteMiner(name){ var db = allMiners(); delete db.names[name]; if(db.last===name) db.last=null; writeMiners(db); }
+function clearSave(){ ls_del(SAVE_KEY); ls_del(MINERS_KEY); }
+
+/* ---------- screens ---------- */
+function setStage(bg){
+  $("stage").className = bg;
+}
+function showIntro(){
+  stopLoop();
+  setStage("bg-intro");
+  ["screen-name","screen-game","screen-dead","screen-prices","screen-about"].forEach(hide);
+  show("screen-intro");
+  var s = loadLast();
+  $("btn-continue").style.display = s ? "block" : "none";
+  var note = $("storage-note");
+  if(note) note.style.display = storageOK ? "none" : "block";
+}
+function showName(){
+  ["screen-intro","screen-game","screen-dead","screen-prices","screen-about"].forEach(hide);
+  show("screen-name");
+  $("input-name").value = "";
+  setTimeout(function(){ $("input-name").focus(); }, 50);
+}
+function startGame(saved){
+  state = saved || {
+    name: "", digs: 0, savings: 0,
+    wwage: 1, gametime: 0,
+    tmp_avg_wage: 0, recent_digs: 0, recent_avg_gametime: 0,
+    attr1: 1, attr2: 1, shovel: false,
+    date_birth: Date.now(), date_dig: Date.now(), value_digs: 0, last_sync_digs: 0,
+    my_recent_eff: 0.5, my_eff: 10, mode: 'v1',
+    day: 1, day_time: 0, world_price: 26, malnourish: 0
+  };
+  state.shovel = !!state.shovel;
+  initMode();
+  if(!state.date_birth){   // migrate saves made by earlier versions of this restoration
+    state.date_birth = (state.saved_at || Date.now()) - (state.gametime || 0) * 1000;
+    state.date_dig = state.saved_at || Date.now();
+    state.value_digs = state.value_digs || 0;
+    state.last_sync_digs = state.digs || 0;
+  }
+  if(state.my_recent_eff == null) state.my_recent_eff = 0.5;   // "typical miner" prior until first sync
+  if(state.my_eff == null) state.my_eff = 10;
+  setStage("bg-game");
+  ["screen-intro","screen-name","screen-dead","screen-prices","screen-about"].forEach(hide);
+  show("screen-game");
+  $("miner-img").innerHTML = '<img alt="Miner digging!" src="' + minerImg('idle') + '">';
+  $("miner-name").textContent = state.name || "";
+  $("soldier-img").innerHTML = '<img alt="" src="img/soldier1.png">';
+  $("miner-mineral").style.transform = "scale(1)";
+  updateHUD();
+  startLoop();
+}
+
+/* ---------- economy: faithful port of the recovered 2010 PHP (imine_functions.php) ----------
+   Death rolls per dig-sync (every 8 digs); theft per payday; risk comes from a GLOBAL
+   simulated iPhone price driven by the whole miner pool's efficiency + wage demands.
+   Bugs in the shipped server (broken limit_range collapsing values to the floor,
+   calc_attr1's undefined variable, diging.php operator precedence) are FIXED here and
+   documented in NOTICE.md — everything else is verbatim. */
+function clamp(v, hi, lo){ if(v>=hi) return hi; if(v<lo) return lo; return v; }
+function cod_cot(price){   // the original bathtub table, verbatim
+  var c;
+  if(price<=240) c=[1/5,2/5]; else if(price<=320) c=[1/10,1/5];
+  else if(price<=360) c=[1/20,1/10]; else if(price<=380) c=[1/40,1/20];
+  else if(price<=420) c=[1/80,1/40]; else if(price<=440) c=[1/40,1/20];
+  else if(price<=480) c=[1/20,1/10]; else if(price<=560) c=[1/10,1/5];
+  else if(price<=720) c=[1/5,2/5]; else c=[2/5,4/5];
+  return {cod:c[0]*100, cot:c[1]*100};
+}
+function fate(ref){ return (ref >= Math.random()*100) ? 0 : 1; }   // 0 = fate strikes
+function iphone_price(recent_eff, wwage, eff){ return (200/recent_eff)*wwage + 200/eff; }
+
+/* ghost-miner pool: replaces the MySQL averages (diging.php queried all alive miners).
+   48 synthetic miners whose stats drift — one persistent "world" per device. */
+var GHOST_COUNT = 48, POOL_KEY = 'imine_pool_v1';
+function loadPool(){
+  var p = null; try{ p = JSON.parse(ls_get(POOL_KEY)); }catch(e){}
+  if(!p || !p.length){
+    p = [];
+    for(var i=0;i<GHOST_COUNT;i++) p.push({
+      recent_eff: 0.2 + Math.random()*1.3,
+      wwage: [1,1,1,1,1,1,2,2,3,4][Math.floor(Math.random()*10)],
+      eff: 0.2 + Math.random()*1.3
+    });
+    ls_set(POOL_KEY, JSON.stringify(p));
+  }
+  return p;
+}
+function driftPool(pool){
+  for(var i=0;i<pool.length;i++){
+    var g = pool[i];
+    g.recent_eff = clamp(g.recent_eff + (Math.random()-0.5)*0.15, 2, 0.05);
+    g.eff = clamp(g.eff + (Math.random()-0.5)*0.1, 2, 0.05);
+    if(Math.random()<0.05) g.wwage = clamp(g.wwage + (Math.random()<0.5?-1:1), 4, 1);
+  }
+  ls_set(POOL_KEY, JSON.stringify(pool));
+}
+function globalAvg(){
+  var pool = loadPool(); driftPool(pool);
+  var re=0, w=0, e=0, n=pool.length + (state?1:0);
+  for(var i=0;i<pool.length;i++){ re+=pool[i].recent_eff; w+=pool[i].wwage; e+=pool[i].eff; }
+  if(state){
+    var gt = wallGametime(), rgt = Math.max(1,(Date.now()-state.date_dig)/1000);
+    var my_re = (state.my_recent_eff != null) ? state.my_recent_eff
+              : clamp((state.digs-(state.last_sync_digs||0))/rgt, 2, 0.001);
+    var my_eff = (state.my_eff != null) ? state.my_eff
+               : Math.max(0.001,(state.value_digs||0)/Math.max(1,gt));
+    re+=my_re; w+=state.wwage; e+=my_eff;
+  }
+  return {recent_eff:re/n, wwage:w/n, eff:e/n};
+}
+function wallGametime(){ return Math.max(1,(Date.now()-state.date_birth)/1000); }  // server counted wall-clock even while away
+function selfRisk(){
+  var gt = wallGametime(), rgt = Math.max(1,(Date.now()-state.date_dig)/1000);
+  var re = (state.my_recent_eff != null) ? state.my_recent_eff
+         : clamp((state.digs-(state.last_sync_digs||0))/rgt, 2, 0.001);
+  var eff = (state.my_eff != null) ? state.my_eff
+          : Math.max(0.001,(state.value_digs||0)/gt);
+  var price = iphone_price(re, state.wwage, eff);
+  return {price:price, cod_cot:cod_cot(price)};
+}
+function avgWage(){
+  var base = state.tmp_avg_wage > 0 ? state.tmp_avg_wage : state.wwage;
+  return Math.max(1, Math.min(4, base));
+}
+
+/* ---------- game loop ---------- */
+function startLoop(){ stopLoop(); tick = setInterval(onTick, 1000); }
+function stopLoop(){ if(tick){ clearInterval(tick); tick = null; } }
+
+function onTick(){
+  if(!state) return;
+  state.gametime++;
+  if(state.mode==='v2'){
+    state.day_time++;
+    if(state.day_time >= V2.DAY_LEN){ endOfDay(); if(!state) return; }
+    updateHUD(); save();
+    return;
+  }
+  state.recent_avg_gametime++;
+  state.tmp_avg_wage += state.wwage / K_PAYDAY;   // running average, as in the original
+  if(state.recent_avg_gametime > K_PAYDAY){
+    state.recent_avg_gametime = 1;
+    payday();
+    if(!state) return;   // died this payday — stop touching state
+  }
+  updateHUD();
+  save();
+}
+
+function payday(){
+  var salaryCents = avgWage() * K_WAGE;
+  state.savings += salaryCents / 100;
+  sndCoin();
+  // soldier comes to collect "taxes" — with your wage bag (soldier2.png, as in the original)
+  $("soldier-img").innerHTML = '<img alt="" src="img/soldier2.png">';
+  setTimeout(function(){ if(state) $("soldier-img").innerHTML = '<img alt="" src="img/soldier1.png">'; }, 2000);
+
+  // theft: pay.php — fate(cot) chance of losing a flat random $0.00-1.00
+  var g = globalAvg();
+  var cc = cod_cot(iphone_price(g.recent_eff, g.wwage, g.eff));
+  if(fate(cc.cot) === 0){
+    var stolen = Math.random();
+    state.savings = Math.max(0, state.savings - stolen);
+    sndRob(); buzz([120,60,120]);
+    flashHint("You have been robbed! $" + stolen.toFixed(2) + "!");
+  }
+}
+
+function dig(){
+  if(!state) return;
+  var prod = productivity();
+  if(state.mode==='v2' && prod<=0){ flashHint("You are too weak to dig. You need food."); return; }
+  state.digs += digsPerDig() * prod;
+  state.recent_digs++;
+  sndClink(); buzz(25);
+  // swing animation
+  $("miner-img").innerHTML = '<img alt="Miner digging!" src="' + minerImg('swing') + '">';
+  clearTimeout(swingTimer);
+  swingTimer = setTimeout(function(){ if(state) $("miner-img").innerHTML = '<img alt="Miner digging!" src="' + minerImg('idle') + '">'; }, 180);
+  // every 8 digs: the original diging.php sync
+  if(state.recent_digs >= K_DIGS){
+    state.recent_digs = 0;
+    if(state.mode==='v2'){ syncDigV2(); } else { syncDig(); }
+    if(!state) return;   // died this sync
+  }
+  // the tantalum pile grows as you dig
+  $("miner-mineral").style.transform = "scale(" + Math.min(1.8, 1 + state.digs / 400) + ")";
+  updateHUD();
+  save();
+}
+
+function die(){
+  stopLoop();
+  var dead = state ? state.name : null;
+  state = null;
+  if(dead) deleteMiner(dead);
+  sndDead(); buzz([400,150,600]);
+  setStage("bg-dead");
+  setTimeout(function(){ $("miner-gameover").style.opacity = "0"; }, 3000);
+  ["screen-intro","screen-name","screen-game","screen-prices","screen-about"].forEach(hide);
+  show("screen-dead");
+}
+
+/* ---------- HUD ---------- */
+function updateHUD(){
+  $("stat-digs").querySelector(".data").textContent = state.digs + "g";
+  var mv = minedValue();
+  $("stat-value").innerHTML = 'value mined <b>' + fmtMoney(mv) + '</b>';
+  var taken = (mv > 0) ? Math.min(100, Math.max(0, (1 - state.savings / mv) * 100)) : 100;
+  $("stat-rate").innerHTML = 'exploitation rate <b>' + taken.toFixed(1) + '%</b> taken';
+  var v2m = state.mode==='v2';
+  $("stat-wage").querySelector("h2").textContent = v2m ? "Ask" : "Wage";
+  $("stat-risk").querySelector("h2").textContent = v2m ? "Collapse risk" : "Risk of death";
+  $("stat-price").style.display = v2m ? "block" : "none";
+  $("stat-day").style.display = v2m ? "block" : "none";
+  $("stat-wage").querySelector(".data").textContent = v2m ? ask().toFixed(2) + "x" : "$" + state.wwage.toFixed(2) + "/hr";
+  if(v2m){
+    var left = Math.max(0, V2.DAY_LEN - state.day_time);
+    var mm = Math.floor(left/60), ss = left%60;
+    var weak = (state.malnourish>0) ? " | " + Math.round(productivity()*100) + "% strength" : "";
+    $("stat-day").querySelector(".data").textContent = "Day " + state.day + weak + " | food in " + mm + ":" + (ss<10?"0":"") + ss;
+    $("stat-price").querySelector(".data").textContent = "$" + state.world_price + "/kg";
+  }
+  $("stat-savings").querySelector(".data").textContent = fmtMoney(state.savings);
+  var riskVal = state.mode==='v2' ? collapseRisk() : selfRisk().cod_cot.cod;
+  $("stat-risk").querySelector(".data").textContent = riskVal.toFixed(1) + "%";
+  // soldier closes in as YOUR risk grows (original returned self_cod for exactly this)
+  var cod = riskVal;
+  var s = $("soldier-img");
+  s.style.top  = (30 - cod*0.12) + "px";
+  s.style.left = (0 - cod*0.5) + "px";
+  var w = 100 + cod * 1.23;
+  s.querySelector("img").style.width  = w + "px";
+  s.querySelector("img").style.height = (w * 1.41) + "px";
+  updatePhoneLine();
+  updateShovelUI();
+}
+var hintTimer = null;
+function flashHint(msg){
+  $("hint").textContent = msg; $("hint").style.color = "#e00";
+  clearTimeout(hintTimer);
+  hintTimer = setTimeout(function(){ $("hint").innerHTML = "tap the miner &mdash; or shake your phone &mdash; to dig"; $("hint").style.color = ""; }, 3500);
+}
+
+/* ---------- wage settings ---------- */
+function openWage(){
+  var r = $("wage-range");
+  if(state.mode==='v2'){ r.min=1; r.max=2; r.step=0.05; r.value=ask(); }
+  else { r.min=1; r.max=4; r.step=0.05; r.value=state.wwage; }
+  updateWageUI();
+  $("wage-overlay").classList.add("active");
+}
+function updateWageUI(){
+  var r = $("wage-range");
+  var v = parseFloat(r.value);
+  $("wage-fill").style.width = ((v - 1) / (parseFloat(r.max) - 1) * 100) + "%";
+  $("wage-val").textContent = (state && state.mode==='v2') ? v.toFixed(2) + "x ask" : "$" + v.toFixed(2) + "/hr";
+  if(state){ state.wwage = v; updateHUD(); }
+}
+
+/* ---------- iMine v2: survival economy ----------
+   Piece-rate pay at an exploitative, volatile daily price; food bill every game-day;
+   missed bills erode productivity (malnourishment) until you can no longer work, then die.
+   The ask slider (1-2x) raises both income and the soldiers' tax - asymmetrically. */
+var V2 = { DAY_LEN: 300, FOOD: 2.00, TAX_MIN: 0.50, TAX_MAX: 1.50,
+           FRAC: 0.20, SWING: 0.6, MISS: 0.34, RECOVER: 0.50,
+           COLLAPSE_BASE: 0.5, COLLAPSE_CAP: 15 };
+function initMode(){
+  state.mode = state.mode || 'v1';
+  if(state.mode === 'v2'){
+    if(!state.day){ state.day = 1; state.day_time = 0; }
+    if(state.world_price == null) state.world_price = newDayPrice();
+    if(state.malnourish == null) state.malnourish = 0;
+  }
+}
+function poolActivity(){
+  var pool = loadPool(), s = 0;
+  for(var i=0;i<pool.length;i++) s += pool[i].recent_eff;
+  return clamp(s/pool.length/2, 0, 1);
+}
+function newDayPrice(){   // trader pays a fraction of reference; swings daily with pool-driven midpoint
+  var frac = V2.FRAC * (0.75 + 0.5*poolActivity());
+  return Math.max(5, Math.round(TA_PRICE * frac * (1 + (Math.random()*2-1)*V2.SWING)));
+}
+function ask(){ return (state && state.mode==='v2') ? clamp(state.wwage, 2, 1) : 1; }
+function productivity(){ return (state && state.mode==='v2') ? Math.max(0, 1-(state.malnourish||0)) : 1; }
+function collapseRisk(){ return Math.min(V2.COLLAPSE_CAP, V2.COLLAPSE_BASE + state.digs/150); }
+function syncDigV2(){
+  var grams = state.digs - (state.last_sync_digs||0);
+  var pay = grams/1000 * state.world_price * ask();
+  state.savings += pay;
+  state.last_sync_digs = state.digs;
+  state.date_dig = Date.now();
+  if(pay > 0.005){ sndCoin(); flashHint("Ore sold: " + grams.toFixed(1) + "g x $" + state.world_price + "/kg x" + ask().toFixed(2) + " = " + fmtMoney(pay)); }
+  updateHUD(); save();
+  if(fate(collapseRisk()) === 0) die();
+}
+function endOfDay(){
+  state.day_time = 0;
+  var base_tax = V2.TAX_MIN + Math.random()*(V2.TAX_MAX - V2.TAX_MIN);
+  var due = V2.FOOD + base_tax * (1 + 2*(ask()-1));   // haggling raises tax faster than income
+  state.day++;
+  var msg;
+  if(state.savings >= due){
+    state.savings -= due;
+    state.malnourish = Math.max(0, (state.malnourish||0) - V2.RECOVER);
+    msg = "Day " + state.day + ": paid " + fmtMoney(due) + " for food and tax.";
+  } else {
+    state.savings = 0;   // they take what little you have
+    state.malnourish = (state.malnourish||0) + V2.MISS;
+    msg = "Day " + state.day + ": you could not eat. You are weaker.";
+    if(state.malnourish >= 1){ die(); return; }
+  }
+  state.world_price = newDayPrice();
+  sndRob(); buzz([80,50,80]);
+  flashHint(msg + " New price: $" + state.world_price + "/kg");
+  updateHUD(); save();
+}
+
+/* ---------- mineral prices (the 1.0 feature: 3TG + live gold) ---------- */
+var PHONE_PRICE = 800;  // assumed average smartphone price, for the "hours of mining" line
+var MINERALS = [
+  {key:'tin',      label:'Tin',      unit:'/ kg',      ref:30},
+  {key:'tantalum', label:'Tantalum', unit:'/ kg',      ref:130},
+  {key:'tungsten', label:'Tungsten', unit:'/ kg',      ref:35},
+  {key:'gold',     label:'Gold',     unit:'/ troy oz', ref:0}   // filled live when online
+];
+var TA_PRICE = MINERALS[1].ref;   // $/kg reference, drives the mined-value tally
+var pricesFrom = 'intro';
+function showPrices(from){
+  pricesFrom = from || 'intro';
+  SCREENS.forEach(function(s){ if(s!=='screen-prices') hide(s); });
+  show('screen-prices');
+  renderPrices();
+  refreshGold();
+}
+function pricesBack(){
+  hide('screen-prices');
+  if(pricesFrom==='game' && state){ show('screen-game'); }
+  else showIntro();
+}
+function renderPrices(){
+  var rows = '';
+  if(state && state.mode==='v2'){
+    rows += '<tr><td>today\'s offer</td><td class="pnum">$'+state.world_price+' / kg</td><td class="pnote">'+Math.round(state.world_price/TA_PRICE*100)+'% of ref</td></tr>';
+  }
+  MINERALS.forEach(function(m){
+    var val = m.ref ? '$'+m.ref.toLocaleString()+' '+m.unit : '&hellip;';
+    var note = m.ref ? 'reference' : 'live';
+    rows += '<tr><td>'+m.label+'</td><td class="pnum" id="price-'+m.key+'">'+val+'</td><td class="pnote" id="note-'+m.key+'">'+note+'</td></tr>';
+  });
+  $('prices-body').innerHTML = rows;
+  updatePhoneLine();
+}
+function updatePhoneLine(){
+  var w = state ? state.wwage : 1;
+  var hrs = Math.round(PHONE_PRICE / w);
+  $('phone-line').innerHTML = 'An average smartphone (&asymp;$'+PHONE_PRICE+') &asymp; <b>'+hrs.toLocaleString()+' hours</b> of mining at $'+w.toFixed(2)+'/hr &mdash; the original iMine question.';
+}
+function refreshGold(){
+  var cell = $('price-gold'), note = $('note-gold');
+  var cached = null;
+  try{ cached = JSON.parse(ls_get('imine_gold')); }catch(e){}
+  function fallback(){
+    if(cached && cached.price){
+      cell.textContent = '$'+Number(cached.price).toLocaleString()+' / troy oz';
+      note.textContent = 'cached';
+    } else {
+      cell.textContent = 'unavailable offline';
+      note.textContent = 'gold';
+    }
+  }
+  if(cached && (Date.now()-cached.ts) < 3600000){ fallback(); return; }  // fresh cache
+  if(!window.fetch){ fallback(); return; }
+  var opts = {};
+  try{ var ctrl = new AbortController(); setTimeout(function(){ ctrl.abort(); }, 8000); opts.signal = ctrl.signal; }catch(e){}
+  fetch('https://api.gold-api.com/price/XAU', opts).then(function(r){ return r.json(); }).then(function(d){
+    if(d && d.price){
+      try{ ls_set('imine_gold', JSON.stringify({ts:Date.now(), price:d.price})); }catch(e){}
+      cell.textContent = '$'+Number(d.price).toLocaleString()+' / troy oz';
+      note.textContent = 'live';
+    } else fallback();
+  }).catch(fallback);
+}
+
+/* ---------- shovel upgrade, save&exit, value/exploitation tally ---------- */
+function digsPerDig(){ return (state && state.shovel) ? 5 : 1; }
+function buyShovel(){
+  if(!state || state.shovel) return;
+  if(state.savings < 5){ flashHint("You need $5 to buy a shovel!"); return; }
+  state.savings -= 5;
+  state.shovel = true;
+  $("miner-img").innerHTML = '<img alt="Miner digging!" src="' + minerImg('idle') + '">';  // instant upgrade moment
+  sndCoin(); buzz([60,40,60]);
+  flashHint("Shovel bought! Now you dig 5g per swing.");
+  updateShovelUI(); updateHUD(); save();
+}
+function updateShovelUI(){
+  var b = $("shovel-btn");
+  if(!state){ b.style.display = "none"; return; }
+  b.style.display = "block";
+  if(state.shovel){ b.className = "owned"; $("shovel-lbl").textContent = "5g/dig OK"; }
+  else if(state.savings >= 5){ b.className = "afford"; $("shovel-lbl").textContent = "shovel $5"; }
+  else { b.className = ""; $("shovel-lbl").textContent = "shovel $5"; }
+}
+/* the original diging.php batch: attrition -> value_digs -> global iPhone price -> fate(cod) */
+function syncDig(){
+  var now = Date.now();
+  var gametime = wallGametime();
+  var recent_gametime = Math.max(1, (now - state.date_dig) / 1000);
+  var recent_eff = clamp((state.digs - (state.last_sync_digs||0)) / recent_gametime, 2, 0.001);
+  var eff = Math.max(0.001, (state.value_digs||0) / gametime);
+  var attr1 = clamp(Math.pow(eff - 1, 3) + 1, 2, 0.001);
+  var attr2 = clamp((7200 - gametime) / (7200 + state.digs), 1, 0.001);
+  state.value_digs = (state.value_digs||0) + (avgWage() / attr1) * attr2;
+  state.last_sync_digs = state.digs;
+  state.date_dig = now;
+  state.attr1 = attr1; state.attr2 = attr2;
+  state.my_recent_eff = recent_eff;
+  state.my_eff = Math.max(0.001, state.value_digs / gametime);
+  var g = globalAvg();
+  var price = iphone_price(g.recent_eff, g.wwage, g.eff);
+  var cc = cod_cot(price);
+  updateHUD(); save();
+  if(fate(cc.cod) === 0) die();
+}
+function minedValue(){ return state.digs / 1000 * TA_PRICE; }   // $ at reference tantalum price
+function exitGame(){
+  save();
+  state = null;
+  stopLoop();
+  showIntro();
+}
+
+/* ---------- shake controls (the original input method) ---------- */
+var shakeArm = false, lastShake = 0;
+function onMotion(e){
+  if(!state) return;
+  var a = e.accelerationIncludingGravity; if(!a || a.y == null) return;
+  var now = Date.now(); if(now - lastShake < 350) return;
+  if(!shakeArm){
+    if(a.y <= -1.5){ shakeArm = true; lastShake = now; }
+  } else if(a.y >= 0){
+    shakeArm = false; lastShake = now;
+    dig();
+  }
+}
+function enableShake(){
+  if(typeof DeviceMotionEvent !== "undefined" && typeof DeviceMotionEvent.requestPermission === "function"){
+    DeviceMotionEvent.requestPermission().then(function(r){
+      if(r === "granted"){ window.addEventListener("devicemotion", onMotion); flashHint("shake to dig!"); }
+    }).catch(function(){});
+  } else if(typeof DeviceMotionEvent !== "undefined"){
+    window.addEventListener("devicemotion", onMotion);
+  }
+}
+
+/* ---------- wiring ---------- */
+var pendingMode = 'v1';
+$("btn-new").addEventListener("click", function(){ pendingMode='v1'; showName(); });
+$("btn-new2").addEventListener("click", function(){ pendingMode='v2'; showName(); });
+$("btn-continue").addEventListener("click", function(){ var s = loadLast(); if(s) startGame(JSON.parse(JSON.stringify(s))); });
+$("btn-back").addEventListener("click", showIntro);
+$("form-name").addEventListener("submit", function(e){
+  e.preventDefault();
+  var n = $("input-name").value.trim();
+  if(!n){ flashHintIntro(); return; }
+  var existing = loadMiner(n);
+  if(existing){ startGame(JSON.parse(JSON.stringify(existing))); return; }   // returning miner resumes
+  startGame(null); state.name = n; state.mode = pendingMode; $("miner-name").textContent = n; initMode(); updateHUD(); save();
+});
+function flashHintIntro(){
+  var a = $("about"); var old = a.textContent;
+  a.textContent = "Your miner needs a name!"; a.style.color = "#e00";
+  setTimeout(function(){ a.textContent = old; a.style.color = ""; }, 1500);
+}
+$("miner-img").addEventListener("click", dig);
+$("btn-settings").addEventListener("click", openWage);
+$("wage-range").addEventListener("input", updateWageUI);
+$("wage-close").addEventListener("click", function(){ $("wage-overlay").classList.remove("active"); save(); });
+$("btn-tryagain").addEventListener("click", showIntro);
+$("btn-prices").addEventListener("click", function(){ showPrices("intro"); });
+$("btn-prices-game").addEventListener("click", function(){ showPrices("game"); });
+$("btn-prices-back").addEventListener("click", pricesBack);
+$("btn-exit").addEventListener("click", exitGame);
+$("shovel-btn").addEventListener("click", buyShovel);
+$("question").addEventListener("click", function(){
+  SCREENS.forEach(function(s){ if(s!=="screen-about") hide(s); });
+  show("screen-about");
+});
+$("btn-about-back").addEventListener("click", showIntro);
+
+/* custom tooltips — hover on desktop, tap on touch (native title is desktop-only and slow) */
+var tipEl = null;
+function showTip(t){
+  var text = t.getAttribute && t.getAttribute('data-tip'); if(!text) return;
+  if(!tipEl){ tipEl = document.createElement('div'); tipEl.id = 'tip'; document.body.appendChild(tipEl); }
+  tipEl.textContent = text; tipEl.style.display = 'block';
+  var r = t.getBoundingClientRect();
+  var x = r.left + r.width/2 - tipEl.offsetWidth/2;
+  var y = r.top - tipEl.offsetHeight - 8;
+  if(y < 4) y = r.bottom + 8;
+  if(x < 4) x = 4; else if(x + tipEl.offsetWidth > window.innerWidth - 4) x = window.innerWidth - tipEl.offsetWidth - 4;
+  tipEl.style.left = x + 'px'; tipEl.style.top = y + 'px';
+}
+function hideTip(){ if(tipEl) tipEl.style.display = 'none'; }
+document.addEventListener('mouseover', function(e){
+  var t = (e.target && e.target.closest) ? e.target.closest('[data-tip]') : null;
+  if(t) showTip(t); else hideTip();
+});
+document.addEventListener('touchstart', function(e){
+  var t = (e.target && e.target.closest) ? e.target.closest('[data-tip]') : null;
+  if(t) showTip(t); else hideTip();
+}, {passive:true});
+
+/* scale the 318x452 logical stage to fit any screen, and follow rotation */
+function fit(){
+  var s = Math.min(window.innerWidth / 320, window.innerHeight / 456);
+  $("stage").style.transform = "scale(" + s + ")";
+}
+window.addEventListener("resize", fit);
+window.addEventListener("orientationchange", function(){ setTimeout(fit, 100); });
+
+document.addEventListener("visibilitychange", function(){ if(document.hidden) save(); });
+window.addEventListener("pagehide", save);
+
+window.addEventListener('error', function(e){
+  var b = $('boot-error'); if(!b) return;
+  b.classList.add('active');
+  b.innerHTML = 'iMine hit a problem.<br><br><span style="color:#b4b5b8;font-size:11px">'+
+    (e && e.message ? e.message : 'unknown error')+
+    '<br><br>Tap this message to dismiss it.'
+    + '<br><br>Try a full browser (Chrome, Safari, Firefox) if the game will not start &mdash; some preview panes block JavaScript.</span>';
+  b.onclick = function(){ b.classList.remove('active'); };
+});
+try {
+  fit();
+  enableShake();
+  showIntro();
+} catch(err){}
+</script>
+</body>
+</html>

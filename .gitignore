@@ -1,0 +1,9 @@
+node_modules/
+android/
+ios/
+dist/
+.gradle/
+local.properties
+*.iml
+.DS_Store
+*.log

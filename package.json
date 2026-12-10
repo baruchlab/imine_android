@@ -1,0 +1,15 @@
+{
+  "name": "imine",
+  "version": "1.0.0",
+  "description": "iMine - restored 2026 edition (original 2010 art project by Gottlieb, Gonzalez-Dieguez & Cocomoya; Peer-Production License)",
+  "scripts": {
+    "sync": "cap sync android"
+  },
+  "dependencies": {
+    "@capacitor/core": "^7.0.0",
+    "@capacitor/android": "^7.0.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^7.0.0"
+  }
+}
