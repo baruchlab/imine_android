@@ -2,9 +2,9 @@ name: release-apk
 on:
   push:
     tags: [ 'v*' ]
+
 permissions:
   contents: write
-
 jobs:
   release:
     runs-on: ubuntu-latest
@@ -21,14 +21,11 @@ jobs:
         run: npm install
       - name: Add Android platform
         run: npx cap add android
-      - name: Apply original iMine launcher icon
+      - name: Generate launcher icons from the i-mine wordmark
         run: |
-          find android/app/src/main/res -name 'ic_launcher*.webp' -delete
-          for d in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
-            cp branding/ic_launcher_$d.png android/app/src/main/res/mipmap-$d/ic_launcher.png 2>/dev/null || true
-          done
-          cp branding/ic_launcher_foreground.png android/app/src/main/res/mipmap-xxxhdpi/ic_launcher_foreground.png
-          grep -rl 'ic_launcher_background' android/app/src/main/res/values/ | xargs -r sed -i 's|<color name="ic_launcher_background">[^<]*</color>|<color name="ic_launcher_background">#000000</color>|'
+          npx @capacitor/assets generate --iconOnly --iconBackgroundColor '#000000'
+          ls android/app/src/main/res/ | grep mipmap
+          ls android/app/src/main/res/mipmap-xxxhdpi/
       - name: Add vibration permission
         run: sed -i 's#<application#<uses-permission android:name="android.permission.VIBRATE" />\n    <application#' android/app/src/main/AndroidManifest.xml
       - name: Sync web assets
