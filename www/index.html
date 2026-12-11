@@ -129,6 +129,15 @@
     font-weight:bold; cursor:pointer; border-radius:6px; box-shadow:0 0 12px rgba(238,0,0,.4);
     font-family:"Trebuchet MS",Arial,sans-serif; }
   #update-bar:active { background:#e00; color:#000; }
+  /* world + map screens */
+  #world-stats { font-size:12px; color:#b4b5b8; font-weight:normal; line-height:1.6; }
+  #world-stats b { color:#e00; }
+  #world-map { position:absolute; top:10px; left:10px; right:10px; bottom:54px; z-index:5;
+    background:#0a0a0a; border:1px solid #333; }
+  #world-map .leaflet-container { background:#0a0a0a; }
+  #world-map .leaflet-popup-content-wrapper, #world-map .leaflet-popup-tip { background:#000; color:#eee; }
+  #btn-map-back { position:absolute; bottom:12px; left:0; right:0; margin:0 auto; width:50%; }
+  #screen-map button { margin-top:0; }
 </style>
 </head>
 <body>
@@ -146,6 +155,7 @@
       <button id="btn-continue" style="display:none">already mining!</button>
       <button id="btn-prices" type="button">mineral prices</button>
       <a class="btn" href="economics.html" target="_blank" rel="noopener">game economics</a>
+      <button id="btn-world" type="button">the world</button>
     </div>
     <img id="question" alt="about" title="about" src="img/interrogation_s.png">
   </div>
@@ -240,6 +250,26 @@
     </div>
   </div>
 
+  <!-- THE WORLD -->
+  <div id="screen-world" class="screen">
+    <h1 class="logo-small"><img alt="iMine" src="' + LOGO + '"></h1>
+    <div class="wrapper" style="margin-top:8px">
+      <div id="world-stats">reaching the ledger&hellip;</div>
+      <table id="prices-table" style="margin-top:12px">
+        <thead><tr><th>top miners</th><th>tantalum</th></tr></thead>
+        <tbody id="world-top-body"></tbody>
+      </table>
+      <button type="button" id="btn-world-map">world map</button>
+      <button type="button" id="btn-world-back">back</button>
+    </div>
+  </div>
+
+  <!-- THE MAP -->
+  <div id="screen-map" class="screen">
+    <div id="world-map"></div>
+    <button type="button" id="btn-map-back">back</button>
+  </div>
+
 </div>
 </div>
 
@@ -276,7 +306,7 @@ var state = null;    // active miner state
 var tick = null;     // 1s interval
 var swingTimer = null;
 
-var SCREENS = ["screen-intro","screen-name","screen-game","screen-dead","screen-prices","screen-about"];
+var SCREENS = ["screen-intro","screen-name","screen-game","screen-dead","screen-prices","screen-about","screen-world","screen-map"];
 var $ = function(id){ return document.getElementById(id); };
 function show(id){ $(id).classList.add("active"); }
 function hide(id){ $(id).classList.remove("active"); }
@@ -331,7 +361,7 @@ function setStage(bg){
 function showIntro(){
   stopLoop();
   setStage("bg-intro");
-  ["screen-name","screen-game","screen-dead","screen-prices","screen-about"].forEach(hide);
+  ["screen-name","screen-game","screen-dead","screen-prices","screen-about","screen-world","screen-map"].forEach(hide);
   show("screen-intro");
   var s = loadLast();
   $("btn-continue").style.display = s ? "block" : "none";
@@ -339,7 +369,7 @@ function showIntro(){
   if(note) note.style.display = storageOK ? "none" : "block";
 }
 function showName(){
-  ["screen-intro","screen-game","screen-dead","screen-prices","screen-about"].forEach(hide);
+  ["screen-intro","screen-game","screen-dead","screen-prices","screen-about","screen-world","screen-map"].forEach(hide);
   show("screen-name");
   $("input-name").value = "";
   setTimeout(function(){ $("input-name").focus(); }, 50);
@@ -356,6 +386,7 @@ function startGame(saved){
   };
   state.shovel = !!state.shovel;
   initMode();
+  if(state.name) worldRegister(state.name, state.mode);
   if(!state.date_birth){   // migrate saves made by earlier versions of this restoration
     state.date_birth = (state.saved_at || Date.now()) - (state.gametime || 0) * 1000;
     state.date_dig = state.saved_at || Date.now();
@@ -365,7 +396,7 @@ function startGame(saved){
   if(state.my_recent_eff == null) state.my_recent_eff = 0.5;   // "typical miner" prior until first sync
   if(state.my_eff == null) state.my_eff = 10;
   setStage("bg-game");
-  ["screen-intro","screen-name","screen-dead","screen-prices","screen-about"].forEach(hide);
+  ["screen-intro","screen-name","screen-dead","screen-prices","screen-about","screen-world","screen-map"].forEach(hide);
   show("screen-game");
   $("miner-img").innerHTML = '<img alt="Miner digging!" src="' + minerImg('idle') + '">';
   $("miner-name").textContent = state.name || "";
@@ -515,6 +546,7 @@ function dig(){
 }
 
 function die(){
+  worldHeartbeat('dead');
   stopLoop();
   var dead = state ? state.name : null;
   state = null;
@@ -522,7 +554,7 @@ function die(){
   sndDead(); buzz([400,150,600]);
   setStage("bg-dead");
   setTimeout(function(){ $("miner-gameover").style.opacity = "0"; }, 3000);
-  ["screen-intro","screen-name","screen-game","screen-prices","screen-about"].forEach(hide);
+  ["screen-intro","screen-name","screen-game","screen-prices","screen-about","screen-world","screen-map"].forEach(hide);
   show("screen-dead");
 }
 
@@ -618,6 +650,7 @@ function syncDigV2(){
   state.date_dig = Date.now();
   if(pay > 0.005){ sndCoin(); flashHint("Ore sold: " + grams.toFixed(1) + "g x $" + state.world_price + "/kg x" + ask().toFixed(2) + " = " + fmtMoney(pay)); }
   updateHUD(); save();
+  worldHeartbeat();
   if(fate(collapseRisk()) === 0) die();
 }
 function endOfDay(){
@@ -640,6 +673,121 @@ function endOfDay(){
   sndRob(); buzz([80,50,80]);
   flashHint(msg + " New price: $" + state.world_price + "/kg");
   updateHUD(); save();
+  worldHeartbeat();
+}
+
+/* ---------- the networked world (Supabase) ----------
+   Registration honors the 2010 rule: names are forever, first come first served.
+   Heartbeats fire on every sync (as diging.php did) and on death. Location is
+   opt-in, rounded to ~11km, and can be declined. */
+var NET = {
+  URL: 'https://mahvxhtieqffayunqcll.supabase.co',
+  KEY: 'sb_publishable_BBrca1krZfXrn5obhGU6gA_Glu5ozZI',
+  TILES: 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png'
+};
+function netHeaders(){ return { 'apikey': NET.KEY, 'Authorization': 'Bearer ' + NET.KEY, 'Content-Type': 'application/json' }; }
+function myToken(name){ return ls_get('imine_tok_' + name); }
+function worldRegistered(){ return state && state.name && !!myToken(state.name); }
+function worldRegister(name, mode){
+  if(!window.fetch || !name || myToken(name)) return;
+  fetch(NET.URL + '/rest/v1/miners_public?name=eq.' + encodeURIComponent(name) + '&select=name', { headers: netHeaders() })
+    .then(function(r){ return r.json(); })
+    .then(function(rows){
+      if(rows && rows.length){ flashHint('"' + name + '" exists in the world - playing locally.'); return; }
+      if(!confirm('Join the world ledger?\n\nYour miner would appear in the global tally of everyone playing iMine. This sends your miner name and stats to the project database.')) return;
+      var ins = { name: name, token: Math.random().toString(16).slice(2) + Date.now().toString(16), mode: mode || 'v1', digs: 0, savings: 0, status: 'mining', show_location: false };
+      var finish = function(){
+        fetch(NET.URL + '/rest/v1/miners', { method: 'POST', headers: netHeaders(), body: JSON.stringify(ins) })
+          .then(function(r){ if(r.ok){ ls_set('imine_tok_' + name, ins.token); flashHint('You are on the world ledger.'); worldHeartbeat(); } })
+          .catch(function(){});
+      };
+      var canLocate = window.location.protocol === 'https:' && navigator.geolocation;
+      if(canLocate && confirm('Add yourself to the world map? (approximate location only)')){
+        navigator.geolocation.getCurrentPosition(function(pos){
+          ins.lat = Math.round(pos.coords.latitude * 10) / 10;   // ~11 km precision
+          ins.lng = Math.round(pos.coords.longitude * 10) / 10;
+          ins.show_location = true;
+          finish();
+        }, function(){ finish(); }, { enableHighAccuracy: false, timeout: 8000 });
+      } else finish();
+    }).catch(function(){});
+}
+function worldHeartbeat(statusOverride){
+  if(!worldRegistered()) return;
+  fetch(NET.URL + '/rest/v1/rpc/heartbeat', { method: 'POST', headers: netHeaders(), body: JSON.stringify({
+    p_name: state.name, p_token: myToken(state.name),
+    p_digs: Math.round(state.digs * 100) / 100, p_savings: Math.round(state.savings * 100) / 100,
+    p_status: statusOverride || 'mining', p_mode: state.mode || 'v1' }) })
+    .catch(function(){});
+}
+
+/* ---------- the world screens: tally, ledger, map ---------- */
+function showWorld(){
+  SCREENS.forEach(function(s){ if(s !== 'screen-world') hide(s); });
+  show('screen-world');
+  loadWorldStats(); loadWorldTop();
+}
+function loadWorldStats(){
+  fetch(NET.URL + '/rest/v1/world_stats?select=*', { headers: netHeaders() })
+    .then(function(r){ return r.json(); })
+    .then(function(rows){
+      if(rows && rows[0]){
+        var w = rows[0];
+        $('world-stats').innerHTML = '<b>' + w.miners + '</b> miners &nbsp;&middot;&nbsp; <b>' +
+          Math.round(w.total_digs).toLocaleString() + 'g</b> tantalum dug &nbsp;&middot;&nbsp; <b>' + w.dead + '</b> gone';
+      }
+    })
+    .catch(function(){ $('world-stats').textContent = 'The ledger is unreachable (offline?)'; });
+}
+function loadWorldTop(){
+  fetch(NET.URL + '/rest/v1/miners_public?select=name,digs,status&order=digs.desc&limit=10', { headers: netHeaders() })
+    .then(function(r){ return r.json(); })
+    .then(function(rows){
+      var out = '';
+      (rows || []).forEach(function(m){
+        out += '<tr' + (m.status === 'dead' ? ' style="opacity:.45;text-decoration:line-through"' : '') +
+               '><td>' + String(m.name).replace(/[<>&]/g, '') + '</td><td class="pnum">' + Math.round(m.digs) + 'g</td></tr>';
+      });
+      $('world-top-body').innerHTML = out;
+    })
+    .catch(function(){});
+}
+var worldMap = null, worldLayer = null;
+function ensureLeaflet(cb){
+  if(window.L) return cb();
+  if(typeof ensureLeaflet.failed !== 'undefined' && ensureLeaflet.failed) return cb();
+  var s = document.createElement('script');
+  s.src = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
+  s.onload = function(){ var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css'; document.head.appendChild(l); cb(); };
+  s.onerror = function(){ ensureLeaflet.failed = true; cb(); };
+  document.head.appendChild(s);
+}
+function showWorldMap(){
+  hide('screen-world'); show('screen-map');
+  ensureLeaflet(function(){
+    if(!window.L){ $('world-map').innerHTML = '<div style="padding:26px;color:#888;font-size:12px;line-height:1.6">The map needs an internet connection.<br>The tally still works offline.</div>'; return; }
+    if(!worldMap){
+      worldMap = L.map('world-map').setView([20, 0], 2);
+      L.tileLayer(NET.TILES, { maxZoom: 10, attribution: '&copy; OpenStreetMap' }).addTo(worldMap);
+      worldLayer = L.layerGroup().addTo(worldMap);
+    }
+    setTimeout(function(){ worldMap.invalidateSize(); }, 120);
+    fetch(NET.URL + '/rest/v1/miners_public?show_location=eq.true&lat=not.is.null&select=name,lat,lng,digs,status&limit=5000', { headers: netHeaders() })
+      .then(function(r){ return r.json(); })
+      .then(function(rows){
+        worldLayer.clearLayers();
+        (rows || []).forEach(function(m){
+          var mk = L.circleMarker([m.lat, m.lng], {
+            radius: m.status === 'dead' ? 3 : 5,
+            color: m.status === 'dead' ? '#666' : '#e00',
+            fillColor: m.status === 'dead' ? '#666' : '#e00',
+            fillOpacity: 0.7, weight: 1
+          }).bindPopup('<b>' + String(m.name).replace(/[<>&]/g, '') + '</b><br>' + Math.round(m.digs) + 'g' + (m.status === 'dead' ? ' &middot; gone' : ''));
+          worldLayer.addLayer(mk);
+        });
+      })
+      .catch(function(){});
+  });
 }
 
 /* ---------- mineral prices (the 1.0 feature: 3TG + live gold) ---------- */
@@ -743,6 +891,7 @@ function syncDig(){
   state.attr1 = attr1; state.attr2 = attr2;
   state.my_recent_eff = recent_eff;
   state.my_eff = Math.max(0.001, state.value_digs / gametime);
+  worldHeartbeat();
   var g = globalAvg();
   var price = iphone_price(g.recent_eff, g.wwage, g.eff);
   var cc = cod_cot(price);
@@ -793,6 +942,7 @@ $("form-name").addEventListener("submit", function(e){
   var existing = loadMiner(n);
   if(existing){ startGame(JSON.parse(JSON.stringify(existing))); return; }   // returning miner resumes
   startGame(null); state.name = n; state.mode = pendingMode; $("miner-name").textContent = n; initMode(); updateHUD(); save();
+  worldRegister(n, pendingMode);
 });
 function flashHintIntro(){
   var a = $("about"); var old = a.textContent;
@@ -807,6 +957,10 @@ $("btn-tryagain").addEventListener("click", showIntro);
 $("btn-prices").addEventListener("click", function(){ showPrices("intro"); });
 $("btn-prices-game").addEventListener("click", function(){ showPrices("game"); });
 $("btn-prices-back").addEventListener("click", pricesBack);
+$("btn-world").addEventListener("click", showWorld);
+$("btn-world-back").addEventListener("click", showIntro);
+$("btn-world-map").addEventListener("click", showWorldMap);
+$("btn-map-back").addEventListener("click", showWorld);
 $("btn-exit").addEventListener("click", exitGame);
 $("shovel-btn").addEventListener("click", buyShovel);
 $("question").addEventListener("click", function(){
@@ -842,7 +996,7 @@ document.addEventListener('touchstart', function(e){
    Sideloaded apps cannot silently self-update (Android reserves that for app stores) -
    so we poll GitHub Releases and link straight to the newest APK. Bump APP_VERSION
    before tagging a release, or the bar will advertise the version you already have. */
-var APP_VERSION = '1.0.0';
+var APP_VERSION = '2.0.0';
 var RELEASES_API = 'https://api.github.com/repos/baruchlab/imine_android/releases/latest';
 var RELEASES_PAGE = 'https://github.com/baruchlab/imine_android/releases/latest';
 function verNums(v){ return String(v).replace(/^v/,'').split('.').map(function(x){ return parseInt(x,10)||0; }); }

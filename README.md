@@ -73,6 +73,11 @@ The game's economy is the argument. See Baruch Gottlieb's essay
 
 See also: [The Economics of iMine](docs/the-economics-of-imine.md) — the game's economy, its omissions, and the hardware of its own restoration (2026).
 
+
+## What's new in v2.0.0
+
+**The networked world.** Every miner can join the global ledger: names are forever (first come, first served - the 2010 rule), grams dug and status sync on every dig, death is permanent and world-visible. The landing screen's **the world** shows the live cumulative tally, the top miners, and a world map of everyone who opted in (approximate location only; participation is consent-based). Data lives in a Supabase project; the game still runs fully offline without it.
+
 ## Credits
 
 iMine is made by **Baruch Gottlieb**, **Horacio González Diéguez** & **Cocomoya**.
