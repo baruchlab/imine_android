@@ -17,14 +17,14 @@
   .bg-game { background:#000 url('img/game_background.jpg') center/cover no-repeat; }
   .bg-dead { background:#000 url('img/gameover_background.jpg') center/cover no-repeat; }
 
-  h1.logo-small { text-align:center; margin:28px 0 0; }
+  h1.logo-small { text-align:center; margin:12px 0 0; }
   h1.logo-small img { width:200px; }
   .wrapper { padding:10px; text-align:center; margin:0 28px; background:rgba(0,0,0,.72); }
 
-  #about { font-size:11.5px; color:#b4b5b8; text-align:justify; line-height:1.45; font-weight:normal; }
+  #about { font-size:10.5px; color:#b4b5b8; text-align:justify; line-height:1.4; font-weight:normal; }
 
-  button, .btn { border-radius:6px; cursor:pointer; padding:9px; margin:14px auto 0; display:block;
-    width:82%; background:#111; font-weight:bold; font-size:15px; color:#e00;
+  button, .btn { border-radius:6px; cursor:pointer; padding:7px; margin:8px auto 0; display:block;
+    width:82%; background:#111; font-weight:bold; font-size:13.5px; color:#e00;
     border:1px solid #777; text-decoration:none; font-family:inherit; }
   button:active { background:#e00; color:#000; }
   input[type=text] { width:96%; padding:6px; background:#111; color:#eee; border:1px solid #777;
@@ -382,7 +382,7 @@ function startGame(saved){
     attr1: 1, attr2: 1, shovel: false,
     date_birth: Date.now(), date_dig: Date.now(), value_digs: 0, last_sync_digs: 0,
     my_recent_eff: 0.5, my_eff: 10, mode: 'v1',
-    day: 1, day_time: 0, world_price: 26, malnourish: 0
+    day: 1, day_time: 0, world_price: 26, malnourish: 0, day_grams: 0
   };
   state.shovel = !!state.shovel;
   initMode();
@@ -575,7 +575,7 @@ function updateHUD(){
     var left = Math.max(0, V2.DAY_LEN - state.day_time);
     var mm = Math.floor(left/60), ss = left%60;
     var weak = (state.malnourish>0) ? " | " + Math.round(productivity()*100) + "% strength" : "";
-    $("stat-day").querySelector(".data").textContent = "Day " + state.day + weak + " | food in " + mm + ":" + (ss<10?"0":"") + ss;
+    $("stat-day").querySelector(".data").textContent = "Day " + state.day + " | " + (state.day_grams||0).toFixed(0) + "g today" + weak + " | food in " + mm + ":" + (ss<10?"0":"") + ss;
     $("stat-price").querySelector(".data").textContent = "$" + state.world_price + "/kg";
   }
   $("stat-savings").querySelector(".data").textContent = fmtMoney(state.savings);
@@ -644,17 +644,18 @@ function productivity(){ return (state && state.mode==='v2') ? Math.max(0, 1-(st
 function collapseRisk(){ return Math.min(V2.COLLAPSE_CAP, V2.COLLAPSE_BASE + state.digs/150); }
 function syncDigV2(){
   var grams = state.digs - (state.last_sync_digs||0);
-  var pay = grams/1000 * state.world_price * ask();
-  state.savings += pay;
+  state.day_grams = (state.day_grams||0) + grams;   // weighed and paid at day end
   state.last_sync_digs = state.digs;
   state.date_dig = Date.now();
-  if(pay > 0.005){ sndCoin(); flashHint("Ore sold: " + grams.toFixed(1) + "g x $" + state.world_price + "/kg x" + ask().toFixed(2) + " = " + fmtMoney(pay)); }
   updateHUD(); save();
   worldHeartbeat();
   if(fate(collapseRisk()) === 0) die();
 }
 function endOfDay(){
   state.day_time = 0;
+  var grams = state.day_grams || 0;
+  var payout = grams/1000 * state.world_price * ask();
+  state.savings += payout;
   var base_tax = V2.TAX_MIN + Math.random()*(V2.TAX_MAX - V2.TAX_MIN);
   var due = V2.FOOD + base_tax * (1 + 2*(ask()-1));   // haggling raises tax faster than income
   state.day++;
@@ -662,15 +663,16 @@ function endOfDay(){
   if(state.savings >= due){
     state.savings -= due;
     state.malnourish = Math.max(0, (state.malnourish||0) - V2.RECOVER);
-    msg = "Day " + state.day + ": paid " + fmtMoney(due) + " for food and tax.";
+    msg = "Day " + state.day + ": sold " + grams.toFixed(1) + "g for " + fmtMoney(payout) + ", paid " + fmtMoney(due) + " (food + tax).";
   } else {
     state.savings = 0;   // they take what little you have
     state.malnourish = (state.malnourish||0) + V2.MISS;
-    msg = "Day " + state.day + ": you could not eat. You are weaker.";
-    if(state.malnourish >= 1){ die(); return; }
+    msg = "Day " + state.day + ": sold " + grams.toFixed(1) + "g for " + fmtMoney(payout) + " - not enough to eat. You are weaker.";
+    if(state.malnourish >= 1){ state.day_grams = 0; die(); return; }
   }
+  state.day_grams = 0;
   state.world_price = newDayPrice();
-  sndRob(); buzz([80,50,80]);
+  sndCoin(); sndRob(); buzz([80,50,80]);
   flashHint(msg + " New price: $" + state.world_price + "/kg");
   updateHUD(); save();
   worldHeartbeat();
@@ -996,7 +998,7 @@ document.addEventListener('touchstart', function(e){
    Sideloaded apps cannot silently self-update (Android reserves that for app stores) -
    so we poll GitHub Releases and link straight to the newest APK. Bump APP_VERSION
    before tagging a release, or the bar will advertise the version you already have. */
-var APP_VERSION = '2.0.0';
+var APP_VERSION = '2.0.1';
 var RELEASES_API = 'https://api.github.com/repos/baruchlab/imine_android/releases/latest';
 var RELEASES_PAGE = 'https://github.com/baruchlab/imine_android/releases/latest';
 function verNums(v){ return String(v).replace(/^v/,'').split('.').map(function(x){ return parseInt(x,10)||0; }); }
