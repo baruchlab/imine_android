@@ -39,9 +39,16 @@ jobs:
         run: echo "${{ secrets.KEYSTORE_B64 }}" | base64 -d > release.keystore
       - name: Sign APK
         run: |
+          APKSIGNER=$(ls -d ${ANDROID_HOME}/build-tools/*/apksigner | sort -V | tail -1)
+          ls -la android/app/build/outputs/apk/release/
           for APK in android/app/build/outputs/apk/release/*.apk; do
-            OUT="signed-$(basename $APK)"
-            ${ANDROID_HOME}/build-tools/*/apksigner sign --ks release.keystore               --ks-pass pass:${{ secrets.KEYSTORE_PASSWORD }}               --key-pass pass:${{ secrets.KEY_PASSWORD }}               --ks-key-alias ${{ secrets.KEYSTORE_ALIAS }}               --out "$OUT" "$APK"
+            [ -e "$APK" ] || continue
+            OUT="signed-$(basename "$APK")"
+            "$APKSIGNER" sign --ks release.keystore \
+              --ks-pass "pass:${{ secrets.KEYSTORE_PASSWORD }}" \
+              --key-pass "pass:${{ secrets.KEY_PASSWORD }}" \
+              --ks-key-alias "${{ secrets.KEYSTORE_ALIAS }}" \
+              --out "$OUT" "$APK"
           done
       - name: Publish to GitHub Release
         uses: softprops/action-gh-release@v2
