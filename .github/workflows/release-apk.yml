@@ -1,4 +1,6 @@
 name: release-apk
+permissions:
+  contents: write
 on:
   push:
     tags: [ 'v*' ]
