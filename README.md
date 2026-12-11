@@ -4,13 +4,13 @@
 
 iMine is an experimental art-game about **conflict minerals**: you play a miner
 digging tantalum - one of the precious ingredients of the phone you are
-holding. Dig with pickaxe swings, get paid a few cents, try not to get robbed
-or killed. The minerals you mine are worth far more than you will ever see.
+holding. Dig by shoving your phone downwards with a digging action to mine 1g, try not to get robbed
+or killed. The minerals you mine are worth far more than you will ever earn.
 
 Originally released in 2010 as a PhoneGap app backed by a PHP server
 (i-mine.org). This repository is the **2026 offline restoration**: the whole
 game - accounts, paydays, death rolls, saves - now runs entirely in the
-browser or in a Capacitor WebView. No server needed, ever again.
+browser or in a Capacitor WebView. 
 
 ## Play
 
